@@ -46,6 +46,8 @@ android {
 
     defaultConfig {
         applicationId = "com.ryan.anymex"
+        // Sabo's build: own app id so it installs next to the original.
+        if (System.getenv("SABO_BUILD") == "1") applicationIdSuffix = ".sabo"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

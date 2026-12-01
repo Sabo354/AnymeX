@@ -1,0 +1,118 @@
+name: Sabo APK build
+on:
+  push:
+    branches: ["sabo", "sabo-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: "3.50.0"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      SABO_BUILD: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Android setup (cmake, signing, google-services)
+        env:
+          SABO_KEY_PASSWORD: ${{ secrets.SABO_KEY_PASSWORD }}
+        run: |
+          mkdir -p $HOME/cmake && cd $HOME/cmake
+          wget -q https://github.com/Kitware/CMake/releases/download/v3.18.1/cmake-3.18.1-Linux-x86_64.tar.gz
+          tar -xzf cmake-3.18.1-Linux-x86_64.tar.gz
+          cd $GITHUB_WORKSPACE
+          echo "cmake.dir=$HOME/cmake/cmake-3.18.1-Linux-x86_64" >> android/local.properties
+          if [ -z "$SABO_KEY_PASSWORD" ]; then
+            echo "::error::Secret SABO_KEY_PASSWORD fehlt (Settings > Secrets > Actions)"; exit 1
+          fi
+          cat > android/key.properties <<PROPS
+          storePassword=$SABO_KEY_PASSWORD
+          keyPassword=$SABO_KEY_PASSWORD
+          keyAlias=sabo
+          storeFile=sabo-signing.jks
+          PROPS
+          # Firebase config must also list the .sabo package.
+          python3 - <<'PY'
+          import json
+          p = 'android/app/google-services.json'
+          d = json.load(open(p))
+          c = json.loads(json.dumps(d['client'][0]))
+          c['client_info']['android_client_info']['package_name'] = 'com.ryan.anymex.sabo'
+          d['client'].append(c)
+          json.dump(d, open(p, 'w'), indent=2)
+          PY
+          # Recognisable name next to the original.
+          sed -i 's/<application android:label="AnymeX"/<application android:label="AnymeX Sabo"/' android/app/src/main/AndroidManifest.xml
+
+      - name: .env
+        env:
+          AL_CLIENT_ID: ${{ secrets.AL_CLIENT_ID }}
+          AL_CLIENT_SECRET: ${{ secrets.AL_CLIENT_SECRET }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          cat > .env <<ENV
+          AL_CLIENT_ID=$AL_CLIENT_ID
+          AL_CLIENT_SECRET=$AL_CLIENT_SECRET
+          SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID
+          SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET
+          MAL_CLIENT_ID=$MAL_CLIENT_ID
+          MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET
+          CALLBACK_SCHEME=anymex
+          GOOGLE_BOOKS_API_KEY=
+          GIT_CLIENT_ID=
+          GIT_CLIENT_SECRET=
+          GIT_CALLBACK_SCHEME=
+          COMMENTS_BASE_URL=
+          BOT_BASE_URL=
+          BOT_API_SECRET=
+          TMDB_API_KEY=$TMDB_API_KEY
+          WATCHIUM_SERVER_URL=
+          WATCHIUM_API_TOKEN=
+          ENV
+
+      - name: Version
+        id: ver
+        run: |
+          BASE=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          NUM=${{ github.run_number }}
+          echo "name=${BASE}-sabo.${NUM}" >> "$GITHUB_OUTPUT"
+          echo "code=$((100000 + NUM))" >> "$GITHUB_OUTPUT"
+          echo "tag=v${BASE}-sabo.${NUM}" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK (arm64)
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 \
+            --build-name=${{ steps.ver.outputs.name }} \
+            --build-number=${{ steps.ver.outputs.code }}
+          cp build/app/outputs/flutter-apk/app-release.apk anymex-sabo.apk
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: AnymeX Sabo ${{ steps.ver.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          files: anymex-sabo.apk
+          make_latest: true
