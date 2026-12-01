@@ -21,6 +21,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../widgets/non_widgets/snackbar.dart';
 import '../main.dart';
 import 'package:anymex/utils/app_directories.dart';
+import 'package:anymex/sabo/profiles.dart';
 
 class Database {
   Isar _openIsar(Directory dir) {
@@ -187,7 +188,14 @@ class Database {
     return true;
   }
 
+  /// Sabo: the active profile's own folder (main profile = original folder).
   Future<Directory?> getDatabaseDirectory() async {
+    final base = await getBaseDatabaseDirectory();
+    if (base == null) return null;
+    return SaboProfiles.dirFor(base);
+  }
+
+  Future<Directory?> getBaseDatabaseDirectory() async {
     // On macOS the database must not live in ~/Documents. When iCloud
     // "Desktop & Documents Folders" sync is on, macOS reclaims space by
     // evicting inactive files to dataless placeholders (`ls -lO` reports them

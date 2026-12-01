@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:anymex/sabo/profiles.dart';
+import 'package:anymex/sabo/profile_picker.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:rhttp/rhttp.dart';
@@ -176,6 +178,12 @@ void main(List<String> args) async {
         errorMessage: 'Failed to load external fonts');
 
     await Logger.init();
+
+    // Sabo: pick the profile first — it decides which database opens.
+    await safeCall(() => SaboProfiles.load(),
+        errorMessage: 'Failed to load profiles');
+    await safeCall(() => showSaboProfilePickerIfNeeded(),
+        errorMessage: 'Profile picker failed');
 
     await safeCall(() => Rhttp.init(),
         errorMessage: 'Failed to initialize Rhttp');

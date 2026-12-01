@@ -20,12 +20,22 @@ import 'package:anymex/screens/settings/sub_settings/settings_storage_manager.da
 import 'package:anymex/screens/settings/sub_settings/settings_theme.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/sabo/sabo_settings_page.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:iconsax/iconsax.dart';
 
 abstract final class SettingsRegistry {
   static final List<SettingsCategory> categories = [
+    SettingsCategory(
+      id: 'sabo_profiles',
+      groupTitle: 'Profile & Bibliothek',
+      title: 'Profile & Bibliothek',
+      description: 'Profile wechseln, Kategorien als Kacheln',
+      icon: Icons.people_alt_rounded,
+      destination: () => const SaboSettingsPage(),
+      items: const [],
+    ),
     SettingsCategory(
       id: 'theme',
       groupTitle: 'Appearance & Style',
@@ -1651,11 +1661,15 @@ abstract final class SettingsRegistry {
       map.putIfAbsent(cat.groupTitle, () => []).add(cat);
     }
     final sorted = <String, List<SettingsCategory>>{};
+    if (map.containsKey('Profile & Bibliothek')) {
+      sorted['Profile & Bibliothek'] = map['Profile & Bibliothek']!;
+    }
     if (map.containsKey('Accounts & Social')) {
       sorted['Accounts & Social'] = map['Accounts & Social']!;
     }
     for (final entry in map.entries) {
-      if (entry.key != 'Accounts & Social') {
+      if (entry.key != 'Accounts & Social' &&
+          entry.key != 'Profile & Bibliothek') {
         sorted[entry.key] = entry.value;
       }
     }

@@ -81,6 +81,27 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // Sabo: restart the app (profile switch opens another database).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sabo/restart").setMethodCallHandler { call, result ->
+            if (call.method == "restart") {
+                result.success(true)
+                val intent = packageManager.getLaunchIntentForPackage(packageName)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    val pending = PendingIntent.getActivity(
+                        this, 7311, intent,
+                        PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                    am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 300, pending)
+                }
+                finishAffinity()
+                Runtime.getRuntime().exit(0)
+            } else {
+                result.notImplemented()
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getCurrentArchitecture" -> result.success(getCurrentArchitecture())

@@ -30,6 +30,8 @@ import 'package:anymex/widgets/header/header.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:flutter/services.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
+import 'package:anymex/sabo/library_tiles.dart';
+import 'package:anymex/sabo/sabo_prefs.dart';
 
 class MyLibrary extends StatefulWidget {
   final ItemType? type;
@@ -53,11 +55,13 @@ class _MyLibraryState extends State<MyLibrary>
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    SaboPrefs.ensureLoaded();
     final mediaModeController = Get.put(MediaModeController());
     final libraryController = Get.put(LibraryController());
 
     libraryController.switchCategory(mediaModeController.mode);
     _mediaModeWorker = ever(mediaModeController.rxMode, (ItemType type) {
+      SaboPrefs.tileOpen.value = false;
       libraryController.switchCategory(type);
     });
   }
@@ -94,7 +98,15 @@ class _MyLibraryState extends State<MyLibrary>
           : (isLegacy ? 96.0 : 60.0);
       final double topOffset = statusBarHeight + appBarHeight + extraHeight;
 
-      return Scaffold(
+      final saboTiles = SaboPrefs.tiles.value;
+      final saboOpen = SaboPrefs.tileOpen.value;
+      return PopScope(
+        // Tile mode: back closes the opened list first.
+        canPop: !(saboTiles && saboOpen),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) SaboPrefs.tileOpen.value = false;
+        },
+        child: Scaffold(
         extendBodyBehindAppBar: true,
         body: Stack(
           children: [
@@ -134,16 +146,26 @@ class _MyLibraryState extends State<MyLibrary>
                       onTap: () => showLibrarySortSheet(context, controller),
                     ),
                   ],
-                  bottom: isLegacy
-                      ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            LibrarySegmentedControl(controller: controller),
-                            const SizedBox(height: 2),
-                            ChipTabs(controller: controller),
-                          ],
-                        )
-                      : ChipTabs(controller: controller),
+                  bottom: () {
+                    // Sabo: tile mode replaces the list chips with tiles
+                    // (overview) or a back bar (list open).
+                    final Widget tabs = !SaboPrefs.tiles.value ||
+                            controller.isSearchActive.value
+                        ? ChipTabs(controller: controller)
+                        : SaboPrefs.tileOpen.value
+                            ? SaboOpenListBar(controller: controller)
+                            : const SizedBox(height: 4);
+                    return isLegacy
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              LibrarySegmentedControl(controller: controller),
+                              const SizedBox(height: 2),
+                              tabs,
+                            ],
+                          )
+                        : tabs;
+                  }(),
                 ),
               ),
               visibleStatusBarStyle: SystemUiOverlayStyle(
@@ -168,6 +190,7 @@ class _MyLibraryState extends State<MyLibrary>
             ),
           ],
         ),
+      ),
       );
     });
   }
@@ -190,6 +213,13 @@ class _LibraryContent extends StatelessWidget {
         );
       }
 
+      // Sabo: tile overview of the lists.
+      if (SaboPrefs.tiles.value &&
+          !SaboPrefs.tileOpen.value &&
+          !controller.isSearchActive.value &&
+          controller.customLists.isNotEmpty) {
+        return SaboLibraryTiles(controller: controller);
+      }
       final data = controller.processedItems;
       if (data.isEmpty) {
         return const SliverToBoxAdapter(child: EmptyLibrary());
