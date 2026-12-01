@@ -98,7 +98,7 @@ jobs:
           NUM=${{ github.run_number }}
           echo "name=${BASE}-sabo.${NUM}" >> "$GITHUB_OUTPUT"
           echo "code=$((100000 + NUM))" >> "$GITHUB_OUTPUT"
-          echo "tag=v${BASE}-sabo.${NUM}" >> "$GITHUB_OUTPUT"
+          echo "tag=sabo-v${BASE}-${NUM}" >> "$GITHUB_OUTPUT"
 
       - name: Build APK (arm64)
         run: |
