@@ -71,6 +71,16 @@ class UpdateManager {
     if (canShowUpdate.value) {
       canShowUpdate.value = false;
 
+      // Sabo's build: only offer HIS releases (Sabo354/AnymeX), never the
+      // original app's — those are a different app on this phone.
+      try {
+        final pi = await PackageInfo.fromPlatform();
+        if (pi.packageName.endsWith('.sabo')) {
+          await _checkSaboUpdate(context, pi.version, manualCheck);
+          return;
+        }
+      } catch (_) {}
+
       try {
         final packageInfo = await PackageInfo.fromPlatform();
         final isBetaApp = packageInfo.packageName == 'com.ryan.anymexbeta';
@@ -246,6 +256,59 @@ class UpdateManager {
 
     Logger.i('Current version ($currentVersion) is up to date.');
     return false;
+  }
+
+  static int _saboBuild(String v) {
+    final m = RegExp(r'sabo[.-]?(\d+)\s*$').firstMatch(v) ??
+        RegExp(r'-(\d+)\s*$').firstMatch(v);
+    return m == null ? 0 : int.tryParse(m.group(1)!) ?? 0;
+  }
+
+  Future<void> _checkSaboUpdate(
+      BuildContext context, String currentVersion, bool manualCheck) async {
+    try {
+      final res = await http.get(
+        Uri.parse(
+            'https://api.github.com/repos/Sabo354/AnymeX/releases/latest'),
+        headers: {'Accept': 'application/vnd.github.v3+json'},
+      );
+      if (res.statusCode != 200) {
+        if (manualCheck) snackBar('Update-Prüfung fehlgeschlagen');
+        return;
+      }
+      final rel = jsonDecode(res.body) as Map<String, dynamic>;
+      final tag = (rel['tag_name'] ?? '') as String;
+      if (_saboBuild(tag) <= _saboBuild(currentVersion)) {
+        if (manualCheck) snackBar('Du hast die neueste Version');
+        return;
+      }
+      String apk = 'https://github.com/Sabo354/AnymeX/releases/latest';
+      for (final a in (rel['assets'] as List? ?? const [])) {
+        final name = (a['name'] ?? '') as String;
+        if (name.endsWith('.apk')) {
+          apk = (a['browser_download_url'] ?? apk) as String;
+          break;
+        }
+      }
+      if (context.mounted) {
+        _showUpdateBottomSheet(
+          context,
+          currentVersion,
+          tag,
+          (rel['body'] ?? '') as String,
+          {
+            'android_arm64': apk,
+            'android_arm32': apk,
+            'android_universal': apk,
+            'windows': '',
+            'macos': '',
+            'linux': '',
+          },
+        );
+      }
+    } catch (e) {
+      if (manualCheck) snackBar('Update-Prüfung fehlgeschlagen');
+    }
   }
 
   Future<String> _getCurrentVersion() async {

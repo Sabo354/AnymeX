@@ -262,5 +262,7 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Contributors' => l10n.contributors,
     'Terms of Service/Privacy Policy' => l10n.termsOfServicePrivacyPolicy,
     'Comment Policy' => l10n.commentPolicy,
-    _ => throw ArgumentError.value(english, 'english', 'No settings label'),
+    // Sabo's own entries are German already; anything else unknown is shown
+    // as is instead of crashing the settings page.
+    _ => english,
   };
