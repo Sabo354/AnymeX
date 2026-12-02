@@ -1,5 +1,9 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -33,6 +37,7 @@ import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/sabo/library_tiles.dart';
 import 'package:anymex/sabo/sabo_prefs.dart';
 import 'package:anymex/sabo/sabo_chapters.dart';
+import 'package:anymex/sabo/sabo_library_update.dart';
 
 class MyLibrary extends StatefulWidget {
   final ItemType? type;
@@ -51,6 +56,34 @@ class _MyLibraryState extends State<MyLibrary>
 
   @override
   bool get wantKeepAlive => true;
+
+  Future<void> _saboRefresh() async {
+    final controller = Get.find<LibraryController>();
+    if (controller.type.value.isAnime) {
+      snackBar('Aktualisieren gibt es für Mangas');
+      return;
+    }
+    final store = Get.find<OfflineStorageController>();
+    final overview = SaboPrefs.tiles.value && !SaboPrefs.tileOpen.value;
+    if (overview || controller.selectedListIndex.value < 0) {
+      final ids = <String>{};
+      for (final l in controller.customLists) {
+        ids.addAll(l.mediaIds ?? const []);
+      }
+      final items = [
+        for (final id in ids)
+          if (store.getMangaById(id) case final m?) m,
+      ];
+      await SaboLibraryUpdate.run(items);
+    } else {
+      final i = controller.selectedListIndex.value;
+      final names = controller.customListNames;
+      await SaboLibraryUpdate.run(
+        controller.processedItems.toList(),
+        label: i < names.length ? names[i] : null,
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -111,16 +144,27 @@ class _MyLibraryState extends State<MyLibrary>
         extendBodyBehindAppBar: true,
         body: Stack(
           children: [
-            CustomScrollView(
-              controller: _scrollController,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: topOffset,
+            RefreshIndicator(
+              // Sabo: pull down = look for new chapters (this list, or the
+              // whole library on the tile overview).
+              edgeOffset: topOffset,
+              notificationPredicate: (n) =>
+                  n.depth == 0 && n.metrics.axis == Axis.vertical,
+              onRefresh: () async {
+                unawaited(_saboRefresh());
+              },
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: topOffset,
+                    ),
                   ),
-                ),
-                _LibraryContent(controller: controller),
-              ],
+                  _LibraryContent(controller: controller),
+                ],
+              ),
             ),
             CustomAnimatedAppBar(
               isVisible: _isAppBarVisibleExternally,

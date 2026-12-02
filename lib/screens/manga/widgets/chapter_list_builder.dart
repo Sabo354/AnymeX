@@ -137,12 +137,16 @@ class ChapterListBuilder extends StatefulWidget {
   final RxInt? selectedScanlatorIndex;
   final VoidCallback? onSettingsTap;
 
+  /// Sabo: reload the chapter list from the source.
+  final VoidCallback? onRefreshTap;
+
   const ChapterListBuilder({
     super.key,
     required this.chapterList,
     required this.anilistData,
     this.selectedScanlatorIndex,
     this.onSettingsTap,
+    this.onRefreshTap,
   });
 
   @override
@@ -648,6 +652,17 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                         ),
                       ),
                       const SizedBox(width: 8),
+                      if (widget.onRefreshTap != null) ...[
+                        _buildHeaderActionButton(
+                          context: context,
+                          icon: Icons.refresh_rounded,
+                          onTap: () {
+                            snackBar('Suche nach neuen Kapiteln …');
+                            widget.onRefreshTap!();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       // Sabo: newest chapter on top ⇄ first chapter on top.
                       _buildHeaderActionButton(
                         context: context,

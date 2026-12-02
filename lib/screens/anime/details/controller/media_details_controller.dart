@@ -1,3 +1,4 @@
+import 'package:anymex/sabo/sabo_chapters.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:math';
@@ -717,6 +718,9 @@ class MediaDetailsController extends GetxController {
           if (chapterList.isNotEmpty) {
             media.value.totalChapters = chapterList.length.toString();
             media.value.altMediaContent = chapterList.toList();
+            // Sabo: keep the library's chapter list (unread number) current.
+            unawaited(saboStoreChapters(
+                media.value.id.toString(), chapterList.toList()));
             refreshProgress();
           } else {
             episodeError.value = true;

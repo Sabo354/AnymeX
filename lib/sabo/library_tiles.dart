@@ -2,9 +2,11 @@ import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/utils/extension_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'sabo_library_update.dart';
 import 'sabo_prefs.dart';
 
 /// The library's own lists as tiles (2×2 cover collage, name, count) —
@@ -156,6 +158,29 @@ class SaboOpenListBar extends StatelessWidget {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
+          if (!controller.type.value.isAnime)
+            SaboLibraryUpdate.running.value
+                ? Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        value: SaboLibraryUpdate.progress.value == 0
+                            ? null
+                            : SaboLibraryUpdate.progress.value,
+                      ),
+                    ),
+                  )
+                : IconButton(
+                    tooltip: 'Nach neuen Kapiteln suchen',
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: () => SaboLibraryUpdate.run(
+                      controller.processedItems.toList(),
+                      label: name,
+                    ),
+                  ),
         ],
       );
     });

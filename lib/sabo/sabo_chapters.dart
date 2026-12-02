@@ -65,25 +65,54 @@ int? saboUnreadCount(OfflineMedia m) {
   final chapters = m.chapters;
   if (chapters == null || chapters.isEmpty) return null;
   final read = m.readChapters ?? const <Chapter>[];
+  // Like the details page ("27 / 93, next 28"): everything after the
+  // furthest chapter read counts as open.
+  double maxRead = m.currentChapter?.number ?? -1;
+  for (final r in read) {
+    final n = r.number;
+    if (n != null && n > maxRead) maxRead = n;
+  }
   final links = <String>{
     for (final r in read)
       if (r.link != null && r.link!.isNotEmpty) r.link!,
   };
-  final numbers = <double>{
-    for (final r in read)
-      if (r.number != null) r.number!,
-  };
   // Same chapter number from several scanlators counts once.
   final open = <String>{};
   for (final c in chapters) {
-    if (c.link != null && links.contains(c.link)) continue;
-    if (c.number != null && numbers.contains(c.number)) continue;
-    open.add(c.number?.toString() ?? c.link ?? c.title ?? '');
+    final n = c.number;
+    if (n != null) {
+      if (n > maxRead) open.add('n$n');
+    } else if (c.link == null || !links.contains(c.link)) {
+      open.add('l${c.link ?? c.title}');
+    }
   }
   _unreadMemo[m] = open.length;
   return open.length;
 }
 
+/// Saves a freshly loaded chapter list into the library entry (when the
+/// title is in the library and the list changed). Returns how many chapters
+/// are new compared with the stored list.
+Future<int> saboStoreChapters(String mediaId, List<Chapter> chapters) async {
+  if (chapters.isEmpty) return 0;
+  final store = Get.find<OfflineStorageController>();
+  final m = store.getMangaById(mediaId);
+  if (m == null) return 0;
+  final old = m.chapters ?? const <Chapter>[];
+  String key(Chapter c) =>
+      (c.link != null && c.link!.isNotEmpty) ? c.link! : 'n${c.number}';
+  final oldKeys = {for (final c in old) key(c)};
+  final newCount =
+      old.isEmpty ? 0 : chapters.where((c) => !oldKeys.contains(key(c))).length;
+  if (old.length == chapters.length && newCount == 0) return 0;
+  await isar.writeTxn(() async {
+    m.chapters = chapters;
+    m.totalChapters = chapters.length.toString();
+    await isar.offlineMedias.put(m);
+  });
+  store.update();
+  return newCount;
+}
 
 final Expando<int> _unwatchedMemo = Expando<int>();
 
