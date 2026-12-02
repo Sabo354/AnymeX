@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/database.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
+
+import 'sabo_extensions.dart';
 
 import 'profile_picker.dart';
 import 'profiles.dart';
@@ -249,6 +253,98 @@ class _SaboSettingsPageState extends State<SaboSettingsPage> {
                     ? (v) => SaboPrefs.setTileColumns(v.first)
                     : null,
               ),
+            ),
+          ),
+          Obx(
+            () => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Kapitel: neueste zuerst'),
+              subtitle: const Text(
+                'Die Kapitelliste beginnt oben mit dem neuesten Kapitel '
+                '(auch über den Pfeil-Knopf in der Kapitelliste umschaltbar)',
+              ),
+              value: SaboPrefs.newestFirst.value,
+              onChanged: SaboPrefs.setNewestFirst,
+            ),
+          ),
+          const Divider(height: 32),
+          Text('Erweiterungen in diesem Profil',
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            'Manche Erweiterungen sind auf dem Gerät nur einmal installiert '
+            'und erscheinen deshalb in jedem Profil. Hier legst du fest, '
+            'welche dieses Profil nutzen darf. Wieder eingeschaltete '
+            'erscheinen nach einem Neustart.',
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+          ),
+          Obx(() {
+            SaboExtensionFilter.revision.value;
+            final sc = Get.find<SourceController>();
+            Widget group(String title, ItemType type, List<dynamic> shown) {
+              final all = <String, dynamic>{
+                for (final x in shown) SaboExtensionFilter.keyOf(type, x): x,
+              };
+              SaboExtensionFilter.hiddenSeen.forEach((k, v) {
+                if (k.startsWith('${type.name}:')) all[k] = v;
+              });
+              if (all.isEmpty) return const SizedBox.shrink();
+              final entries = all.entries.toList()
+                ..sort((a, b) => '${a.value.name}'
+                    .toLowerCase()
+                    .compareTo('${b.value.name}'.toLowerCase()));
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 2),
+                    child: Text(title,
+                        style: TextStyle(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                  for (final e in entries)
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${e.value.name ?? '?'}'),
+                      subtitle: Text('${e.value.lang ?? ''}'),
+                      value: !SaboExtensionFilter.hidden.contains(e.key),
+                      onChanged: (on) {
+                        SaboExtensionFilter.setHidden(type, e.value, !on);
+                        if (!on) {
+                          if (type == ItemType.anime) {
+                            SaboExtensionFilter.apply(
+                                type, sc.installedExtensions);
+                          } else if (type == ItemType.manga) {
+                            SaboExtensionFilter.apply(
+                                type, sc.installedMangaExtensions);
+                          } else {
+                            SaboExtensionFilter.apply(
+                                type, sc.installedNovelExtensions);
+                          }
+                        }
+                      },
+                    ),
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                group('Anime', ItemType.anime, sc.installedExtensions),
+                group('Manga', ItemType.manga, sc.installedMangaExtensions),
+                group('Romane', ItemType.novel, sc.installedNovelExtensions),
+              ],
+            );
+          }),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => SaboProfiles.switchTo(SaboProfiles.activeId),
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('App neu starten'),
             ),
           ),
           const Divider(height: 32),

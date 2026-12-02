@@ -31,6 +31,8 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/sabo/sabo_chapters.dart';
+import 'package:anymex/sabo/sabo_prefs.dart';
 
 typedef _BatchOption = ({
   String title,
@@ -169,9 +171,122 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
   List<List<Chapter>> _cachedChunks = const [];
   int _cachedScanIndex = -1;
 
+  // Sabo: display order (newest first by default) and chapter selection.
+  List<Chapter> _displayChapters = const [];
+  bool _cachedNewest = true;
+  final Set<Chapter> _sel = <Chapter>{};
+  bool get _selecting => _sel.isNotEmpty;
+
+  List<Chapter> _saboOrder(List<Chapter> input) {
+    final idx = [for (var i = 0; i < input.length; i++) i];
+    final desc = SaboPrefs.newestFirst.value;
+    idx.sort((a, b) {
+      final na = input[a].number, nb = input[b].number;
+      if (na != null && nb != null && na != nb) {
+        return desc ? nb.compareTo(na) : na.compareTo(nb);
+      }
+      return a.compareTo(b);
+    });
+    return [for (final i in idx) input[i]];
+  }
+
+  void _toggleSel(Chapter c) {
+    if (!_sel.remove(c)) _sel.add(c);
+  }
+
+  Future<void> _markSelected(bool read) async {
+    final media = widget.anilistData;
+    if (media == null || _sel.isEmpty) return;
+    final picked = _sel.toList();
+    setState(_sel.clear);
+    await saboSetChaptersRead(
+      media: media,
+      all: widget.chapterList,
+      selected: picked,
+      read: read,
+    );
+    snackBar(read
+        ? '${picked.length} Kapitel als gelesen markiert'
+        : '${picked.length} Kapitel als ungelesen markiert');
+  }
+
+  Widget _saboSelectionBar(BuildContext context) {
+    final colors = context.colors;
+    Widget btn(IconData icon, String tip, VoidCallback onTap) => IconButton(
+          tooltip: tip,
+          icon: Icon(icon, size: 22),
+          onPressed: onTap,
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.primaryContainer.opaque(0.35, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          btn(Icons.close_rounded, 'Auswahl beenden',
+              () => setState(_sel.clear)),
+          Expanded(
+            child: AnymeXText(
+              '${_sel.length} ausgewählt',
+              variant: TextVariant.bold,
+              size: 14,
+            ),
+          ),
+          btn(Icons.select_all_rounded, 'Alle auswählen',
+              () => setState(() => _sel.addAll(_displayChapters))),
+          btn(Icons.vertical_align_bottom_rounded,
+              'Diese und alle vorherigen', () {
+            double? maxN;
+            for (final c in _sel) {
+              final n = c.number;
+              if (n != null && (maxN == null || n > maxN)) maxN = n;
+            }
+            if (maxN == null) return;
+            final limit = maxN;
+            setState(() => _sel.addAll(_displayChapters
+                .where((c) => c.number != null && c.number! <= limit)));
+          }),
+          btn(Icons.done_all_rounded, 'Als gelesen markieren',
+              () => _markSelected(true)),
+          btn(Icons.remove_done_rounded, 'Als ungelesen markieren',
+              () => _markSelected(false)),
+        ],
+      ),
+    );
+  }
+
+  Widget _saboWrap(Chapter chapter, Widget tile) {
+    final selected = _sel.contains(chapter);
+    final colors = context.colors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: () => setState(() => _toggleSel(chapter)),
+      onTap: _selecting ? () => setState(() => _toggleSel(chapter)) : null,
+      child: Stack(
+        children: [
+          AbsorbPointer(absorbing: _selecting, child: tile),
+          if (selected)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+                    border: Border.all(color: colors.primary, width: 2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    SaboPrefs.ensureLoaded();
     selectedScanlatorIndex = widget.selectedScanlatorIndex ?? 0.obs;
     _downloadController = Get.isRegistered<DownloadController>()
         ? Get.find<DownloadController>()
@@ -252,8 +367,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
             .where((c) => c.scanlator == _cachedScanlatorsList[scanIndex - 1])
             .toList();
 
-    final chunkSize = calculateChapterChunkSize(_cachedFilteredChapters);
-    _cachedChunks = chunkChapter(_cachedFilteredChapters, chunkSize);
+    _cachedNewest = SaboPrefs.newestFirst.value;
+    _displayChapters = _saboOrder(_cachedFilteredChapters);
+    final chunkSize = calculateChapterChunkSize(_displayChapters);
+    _cachedChunks = chunkChapter(_displayChapters, chunkSize);
   }
 
   void _onTap(Chapter chapter) async {
@@ -485,7 +602,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     final scanlatorsList = _cachedScanlatorsList;
 
     return Obx(() {
-      if (_cachedScanIndex != selectedScanlatorIndex.value) {
+      if (_cachedScanIndex != selectedScanlatorIndex.value ||
+          _cachedNewest != SaboPrefs.newestFirst.value) {
         _recomputeFilteredAndChunks();
       }
       final isNovel = widget.anilistData?.mediaType == ItemType.novel;
@@ -503,7 +621,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
       final validChunkIndex = selectedChunkIndex.value
           .clamp(0, chunks.isEmpty ? 0 : chunks.length - 1);
       final currentChapters =
-          chunks.isNotEmpty ? chunks[validChunkIndex] : filtered;
+          chunks.isNotEmpty ? chunks[validChunkIndex] : _displayChapters;
       final settings = Get.find<Settings>();
 
       return SliverMainAxisGroup(
@@ -514,6 +632,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_selecting) ...[
+                    _saboSelectionBar(context),
+                    const SizedBox(height: 10),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -523,6 +645,16 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                           downloadedCount: downloadedChapters.length,
                           isDownloadedTab: isDownloadedTab,
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Sabo: newest chapter on top ⇄ first chapter on top.
+                      _buildHeaderActionButton(
+                        context: context,
+                        icon: SaboPrefs.newestFirst.value
+                            ? Icons.arrow_downward_rounded
+                            : Icons.arrow_upward_rounded,
+                        onTap: () => SaboPrefs.setNewestFirst(
+                            !SaboPrefs.newestFirst.value),
                       ),
                       const SizedBox(width: 8),
                       _buildHeaderActionButton(
@@ -862,6 +994,21 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
     final onTap = customOnTap ?? () => _onTap(chapter);
 
+    return _saboWrap(
+        chapter, _buildTileInner(context, index, chapter, settings, data,
+            colors, onTap, downloadButton));
+  }
+
+  Widget _buildTileInner(
+    BuildContext context,
+    int index,
+    Chapter chapter,
+    Settings settings,
+    _ChapterTileData data,
+    ColorScheme colors,
+    VoidCallback onTap,
+    Widget? downloadButton,
+  ) {
     if (settings.chapterStyle == 'compact') {
       return _buildCompactTile(context, chapter, data, colors, onTap,
               downloadButton: downloadButton)

@@ -32,6 +32,7 @@ import 'package:flutter/services.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/sabo/library_tiles.dart';
 import 'package:anymex/sabo/sabo_prefs.dart';
+import 'package:anymex/sabo/sabo_chapters.dart';
 
 class MyLibrary extends StatefulWidget {
   final ItemType? type;
@@ -281,17 +282,56 @@ class _LibraryContent extends StatelessWidget {
               margin: 0,
               scale: 1,
               onTap: () => _handleItemTap(context, item, items, i, tag),
-              child: MediaCardGate(
-                itemData: items[i],
-                tag: tag,
-                variant: DataVariant.library,
-                type: controller.type.value,
+              child: _saboUnreadBadge(
+                context,
+                item,
+                MediaCardGate(
+                  itemData: items[i],
+                  tag: tag,
+                  variant: DataVariant.library,
+                  type: controller.type.value,
+                ),
               ),
             );
           },
           childCount: items.length,
         ),
       ),
+    );
+  }
+
+  /// Sabo: Mihon-style number of unread chapters on manga / novel covers.
+  Widget _saboUnreadBadge(
+      BuildContext context, OfflineMedia item, Widget card) {
+    if (controller.type.value.isAnime) return card;
+    final n = saboUnreadCount(item);
+    if (n == null || n <= 0) return card;
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      children: [
+        card,
+        Positioned(
+          top: 6,
+          left: 6,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                n > 999 ? '999+' : '$n',
+                style: TextStyle(
+                  color: colors.onPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

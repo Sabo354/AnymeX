@@ -26,6 +26,7 @@ import 'package:get/get.dart';
 import 'package:isar_community/isar.dart';
 
 import '../../main.dart';
+import 'package:anymex/sabo/sabo_extensions.dart';
 
 SourceController get sourceController => Get.find<SourceController>();
 
@@ -215,20 +216,30 @@ class SourceController extends GetxController implements BaseService {
     _loadExtensionOrders();
 
     ever(installedExtensions, (_) {
+      // Sabo: drop extensions this profile isn't allowed to use.
+      SaboExtensionFilter.apply(ItemType.anime, installedExtensions);
       _applyOrderToInstalledList(
           ItemType.anime, _extensionOrders[ItemType.anime] ?? []);
       _scheduleRebuild(ItemType.anime);
     });
     ever(installedMangaExtensions, (_) {
+      // Sabo: drop extensions this profile isn't allowed to use.
+      SaboExtensionFilter.apply(ItemType.manga, installedMangaExtensions);
       _applyOrderToInstalledList(
           ItemType.manga, _extensionOrders[ItemType.manga] ?? []);
       _scheduleRebuild(ItemType.manga);
     });
     ever(installedNovelExtensions, (_) {
+      // Sabo: drop extensions this profile isn't allowed to use.
+      SaboExtensionFilter.apply(ItemType.novel, installedNovelExtensions);
       _applyOrderToInstalledList(
           ItemType.novel, _extensionOrders[ItemType.novel] ?? []);
       _scheduleRebuild(ItemType.novel);
     });
+
+    SaboExtensionFilter.apply(ItemType.anime, installedExtensions);
+    SaboExtensionFilter.apply(ItemType.manga, installedMangaExtensions);
+    SaboExtensionFilter.apply(ItemType.novel, installedNovelExtensions);
 
     _initialize();
   }
