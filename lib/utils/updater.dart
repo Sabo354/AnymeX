@@ -283,11 +283,13 @@ class UpdateManager {
         return;
       }
       String apk = 'https://github.com/Sabo354/AnymeX/releases/latest';
+      String win = apk;
       for (final a in (rel['assets'] as List? ?? const [])) {
         final name = (a['name'] ?? '') as String;
-        if (name.endsWith('.apk')) {
-          apk = (a['browser_download_url'] ?? apk) as String;
-          break;
+        final url = (a['browser_download_url'] ?? '') as String;
+        if (name.endsWith('.apk')) apk = url;
+        if (name.toLowerCase().contains('windows') && name.endsWith('.zip')) {
+          win = url;
         }
       }
       if (context.mounted) {
@@ -300,7 +302,7 @@ class UpdateManager {
             'android_arm64': apk,
             'android_arm32': apk,
             'android_universal': apk,
-            'windows': '',
+            'windows': win,
             'macos': '',
             'linux': '',
           },
