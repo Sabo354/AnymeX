@@ -207,8 +207,9 @@ class MediaDetailsController extends GetxController {
     selectedEpisodeStyle.value =
         PlayerUiKeys.episodeStyle.get<String>('compact');
 
-    _restorePreferredSource();
+    // Sabo: the title's own remembered source wins over everything else.
     _initActiveSource();
+    _restorePreferredSource();
     _bindSourceWorker();
     _bindAnifyWorker();
     _bindTrackingWorkers();
@@ -287,13 +288,24 @@ class MediaDetailsController extends GetxController {
       return;
     }
 
+    // Sabo: this title has its own remembered source → restored right after.
+    if (sourceController.getSavedSource(
+            media.value.id.toString(), media.value.mediaType) !=
+        null) {
+      return;
+    }
+
     final sourceIdentifier = initialMedia.sourceId ?? initialMedia.sourceName;
     if (sourceIdentifier != null && sourceIdentifier.isNotEmpty) {
+      final tid = media.value.id.toString();
       final matchedSource = isAnime
-          ? sourceController.getExtensionByValue(sourceIdentifier)
+          ? sourceController.getExtensionByValue(sourceIdentifier,
+              mediaId: tid)
           : (isManga
-              ? sourceController.getMangaExtensionByName(sourceIdentifier)
-              : sourceController.getNovelExtensionByName(sourceIdentifier));
+              ? sourceController.getMangaExtensionByName(sourceIdentifier,
+                  mediaId: tid)
+              : sourceController.getNovelExtensionByName(sourceIdentifier,
+                  mediaId: tid));
       if (matchedSource != null) {
         activeSource.value = matchedSource;
         return;
@@ -301,6 +313,27 @@ class MediaDetailsController extends GetxController {
     }
 
     if (activeSource.value != null) return;
+
+    // Sabo: a title without its own source uses the general default, not
+    // whatever another title switched to last.
+    if (sourceController.getPreferredSource(media.value.id.toString()) ==
+        null) {
+      final type = isAnime
+          ? d.ItemType.anime
+          : (isManga ? d.ItemType.manga : d.ItemType.novel);
+      final def = sourceController.saboDefaultSource(type);
+      if (def != null) {
+        if (isAnime) {
+          sourceController.activeSource.value = def;
+        } else if (isManga) {
+          sourceController.activeMangaSource.value = def;
+        } else {
+          sourceController.activeNovelSource.value = def;
+        }
+        activeSource.value = def;
+        return;
+      }
+    }
 
     if (isAnime) {
       if (sourceController.activeSource.value == null &&

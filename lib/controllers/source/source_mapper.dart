@@ -112,7 +112,7 @@ class SourceMapper {
 
     final stickySource = sourceController.getSavedSource(mediaId, type);
     if (stickySource != null) {
-      sourceController.setActiveSource(stickySource);
+      sourceController.setActiveSource(stickySource, mediaId: mediaId);
     }
 
     final mappingToken = DateTime.now().millisecondsSinceEpoch.toString();

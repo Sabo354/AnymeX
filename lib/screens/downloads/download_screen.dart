@@ -1,3 +1,4 @@
+import 'package:anymex/sabo/sabo_time.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/controllers/settings/settings.dart';
@@ -1406,7 +1407,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                   if (chapter.releaseDate != null &&
                                       chapter.releaseDate!.isNotEmpty)
                                     AnymeXText(
-                                      chapter.releaseDate!,
+                                      saboRelative(chapter.releaseDate),
                                       size: 10,
                                       color: theme.primary.opaque(0.6),
                                     ),

@@ -368,11 +368,27 @@ class SourceController extends GetxController implements BaseService {
     }
 
     rx.value = source;
-    KvHelper.set(key.name, source.id.toString());
+    // Sabo: a source picked FOR ONE TITLE stays with that title only; the
+    // general default changes only when chosen outside a title.
     if (mediaId != null) {
       DynamicKeys.stickySource.set(mediaId, source.id.toString());
+    } else {
+      KvHelper.set(key.name, source.id.toString());
     }
     lastUpdatedSource.value = tag;
+  }
+
+  /// Sabo: the general default source of a kind (not the one a title
+  /// picked for itself last).
+  Source? saboDefaultSource(ItemType type) {
+    final key = switch (type) {
+      ItemType.manga => SourceKeys.activeMangaSourceId,
+      ItemType.novel => SourceKeys.activeNovelSourceId,
+      _ => SourceKeys.activeSourceId,
+    };
+    final id = KvHelper.get<String?>(key.name);
+    if (id == null || id.isEmpty) return null;
+    return findSourceById(id, type);
   }
 
   Source? getSavedSource(String mediaId, ItemType type) {
@@ -443,9 +459,10 @@ class SourceController extends GetxController implements BaseService {
         cancelInProgress(tag == 'ANIME' ? 'detail' : 'manga_detail');
       }
       rx.value = match;
-      KvHelper.set(key.name, match.id.toString());
       if (mediaId != null) {
         DynamicKeys.stickySource.set(mediaId, match.id.toString());
+      } else {
+        KvHelper.set(key.name, match.id.toString());
       }
       lastUpdatedSource.value = tag;
       return match;

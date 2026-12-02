@@ -33,6 +33,7 @@ import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:anymex/sabo/sabo_chapters.dart';
 import 'package:anymex/sabo/sabo_prefs.dart';
+import 'package:anymex/sabo/sabo_time.dart';
 
 typedef _BatchOption = ({
   String title,
@@ -1093,10 +1094,16 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (chapter.scanlator?.isNotEmpty == true) ...[
+                    if (chapter.scanlator?.isNotEmpty == true ||
+                        (chapter.releaseDate?.isNotEmpty ?? false)) ...[
                       const SizedBox(height: 2),
                       AnymeXText(
-                        chapter.scanlator!,
+                        [
+                          if (chapter.releaseDate?.isNotEmpty ?? false)
+                            saboRelative(chapter.releaseDate),
+                          if (chapter.scanlator?.isNotEmpty == true)
+                            chapter.scanlator!,
+                        ].join(' • '),
                         size: 10,
                         color:
                             colors.onSurface.opaque(0.6, iReallyMeanIt: true),
@@ -1199,7 +1206,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
             ? chapter.sourceName!
             : _sourceController.activeMangaSource.value?.name ?? '';
     final chapterMetaText = [
-      if (chapter.releaseDate?.isNotEmpty ?? false) chapter.releaseDate!,
+      if (chapter.releaseDate?.isNotEmpty ?? false)
+        saboRelative(chapter.releaseDate),
       if (chapterMetaLabel.isNotEmpty) chapterMetaLabel,
     ].join(' • ');
 
@@ -1386,9 +1394,15 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           overflow: TextOverflow.ellipsis,
           color: data.isSelected ? colors.primary : null,
         ),
-        subtitle: chapter.scanlator?.isNotEmpty == true
+        subtitle: (chapter.scanlator?.isNotEmpty == true ||
+                (chapter.releaseDate?.isNotEmpty ?? false))
             ? AnymeXText(
-                chapter.scanlator!,
+                [
+                  if (chapter.releaseDate?.isNotEmpty ?? false)
+                    saboRelative(chapter.releaseDate),
+                  if (chapter.scanlator?.isNotEmpty == true)
+                    chapter.scanlator!,
+                ].join(' • '),
                 size: 11,
                 color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
               )

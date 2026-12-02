@@ -1,3 +1,4 @@
+import 'package:anymex/sabo/sabo_chapters.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -19,6 +20,8 @@ enum SortType {
   popularity,
   progress,
   aired,
+  // Sabo: number of unread chapters / unwatched episodes.
+  unread,
 }
 
 class LibraryController extends GetxController {
@@ -268,6 +271,28 @@ class LibraryController extends GetxController {
   List<OfflineMedia> applySorting(List<OfflineMedia> items) {
     final sorted = List<OfflineMedia>.from(items);
 
+    if (currentSort.value == SortType.unread) {
+      // Unknown counts (list never loaded) always go to the bottom.
+      int? count(OfflineMedia m) =>
+          type.value.isAnime ? saboUnwatchedCount(m) : saboUnreadCount(m);
+      final withCount = <(OfflineMedia, int)>[];
+      final unknown = <OfflineMedia>[];
+      for (final m in sorted) {
+        final c = count(m);
+        if (c == null) {
+          unknown.add(m);
+        } else {
+          withCount.add((m, c));
+        }
+      }
+      withCount.sort((x, y) {
+        final c = x.$2.compareTo(y.$2);
+        final r = isAscending.value ? c : -c;
+        return r != 0 ? r : (x.$1.name ?? '').compareTo(y.$1.name ?? '');
+      });
+      return [for (final e in withCount) e.$1, ...unknown];
+    }
+
     sorted.sort((a, b) {
       int comparison = 0;
 
@@ -308,6 +333,8 @@ class LibraryController extends GetxController {
           break;
         case SortType.aired:
           comparison = (a.aired ?? '').compareTo(b.aired ?? '');
+          break;
+        case SortType.unread:
           break;
       }
 

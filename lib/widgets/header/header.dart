@@ -931,6 +931,15 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
                     widget.controller.handleSortChange(SortType.progress),
               ),
               SortTile(
+                title: 'Ungelesen',
+                sortType: SortType.unread,
+                currentSort: widget.controller.currentSort.value,
+                isAscending: widget.controller.isAscending.value,
+                icon: Icons.mark_email_unread_outlined,
+                onTap: () =>
+                    widget.controller.handleSortChange(SortType.unread),
+              ),
+              SortTile(
                 title: context.l10n.releaseDate,
                 sortType: SortType.aired,
                 currentSort: widget.controller.currentSort.value,

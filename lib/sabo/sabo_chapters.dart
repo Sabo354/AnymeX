@@ -84,3 +84,30 @@ int? saboUnreadCount(OfflineMedia m) {
   return open.length;
 }
 
+
+final Expando<int> _unwatchedMemo = Expando<int>();
+
+/// Anime: episodes not yet watched (null when the list was never loaded).
+int? saboUnwatchedCount(OfflineMedia m) {
+  final cached = _unwatchedMemo[m];
+  if (cached != null) return cached;
+  final eps = m.episodes;
+  if (eps == null || eps.isEmpty) return null;
+  final seen = m.watchedEpisodes ?? const [];
+  final links = <String>{
+    for (final w in seen)
+      if (w.link != null && w.link!.isNotEmpty) w.link!,
+  };
+  final numbers = <String>{
+    for (final w in seen)
+      if (w.number.isNotEmpty) w.number,
+  };
+  var open = 0;
+  for (final e in eps) {
+    if (e.link != null && links.contains(e.link)) continue;
+    if (e.number.isNotEmpty && numbers.contains(e.number)) continue;
+    open++;
+  }
+  _unwatchedMemo[m] = open;
+  return open;
+}

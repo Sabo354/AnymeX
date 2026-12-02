@@ -398,9 +398,11 @@ List<Chapter> DEpisodeToChapter(List<DEpisode> chapters, String title) {
       // number:
       //     ChapterRecognition.parseChapterNumber(title, e.name!).toDouble(),
       number: e.episodeNumber.toDouble(),
+      // Sabo: keep the raw date — it's shown as "vor N Tagen" when drawn, so
+      // it never goes stale (and no fake "today" when the source has none).
       releaseDate: e.dateUpload != null && e.dateUpload!.isNotEmpty
-          ? calcTime(e.dateUpload!)
-          : DateFormat('dd-MM-yyyy').format(DateTime.now()),
+          ? e.dateUpload!
+          : '',
     );
   }).toList();
 }
